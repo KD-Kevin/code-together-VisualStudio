@@ -115,6 +115,36 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <DataTemplate x:Key="CtChatMessage">
+        <StackPanel Margin="8,4,8,4">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{Binding NameBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding NameBrush}" Value="{x:Null}">
+                                <Setter Property="Foreground" Value="{DynamicResource CtTitle}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Text="{Binding Text}" Foreground="{DynamicResource CtText}" FontWeight="Normal" TextWrapping="Wrap" />
+        </StackPanel>
+    </DataTemplate>
+    <Style x:Key="CtChatMessageRow" TargetType="ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border Background="{DynamicResource CtChatRow}" Margin="0,0,0,3">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource CtText}" />
         <Setter Property="Padding" Value="2,1" />

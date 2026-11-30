@@ -128,10 +128,10 @@ namespace CodeTogether.VisualStudio
             return Request(new JObject { ["op"] = "send", ["message"] = message });
         }
 
-        internal void AddChat(string name, string text)
+        internal void AddChat(string name, string text, int userId = 0, string color = null)
         {
             if (Chat.Count >= 250) Chat.RemoveAt(0);
-            Chat.Add(new ChatLine(name, text));
+            Chat.Add(new ChatLine(name, text, userId, color));
             Changed?.Invoke();
         }
 
@@ -186,6 +186,7 @@ namespace CodeTogether.VisualStudio
                     break;
                 case "roster":
                     Participants = (JArray)frame["users"];
+                    RefreshChatColors();
                     if (Joined) ObserveSounds();
                     break;
                 case "problem":
@@ -199,8 +200,9 @@ namespace CodeTogether.VisualStudio
                         case "chat.message":
                             string text = (string)data?["text"];
                             if (string.IsNullOrWhiteSpace(text)) return;
-                            var user = Participants.FirstOrDefault(person => (int?)person["userId"] == (int?)message["sourceUserId"]);
-                            AddChat((string)user?["username"] ?? "Participant", text);
+                            int userId = (int?)message["sourceUserId"] ?? 0;
+                            var user = Participants.FirstOrDefault(person => (int?)person["userId"] == userId);
+                            AddChat((string)user?["username"] ?? "Participant", text, userId, (string)user?["color"]);
                             return;
                         case "session.moderation.state": Moderation = (JObject)data; break;
                         case "session.data.changed":
@@ -278,11 +280,42 @@ namespace CodeTogether.VisualStudio
 
         private static int? ReadCapacity(JToken token) => int.TryParse(token?.ToString(), out int count) && count >= 2 ? count : (int?)null;
 
-        internal readonly struct ChatLine
+        internal void RefreshChatColors()
         {
-            internal string Name { get; }
-            internal string Text { get; }
-            internal ChatLine(string name, string text) { Name = name; Text = text; }
+            for (int i = 0; i < Participants.Count; i++)
+            {
+                var person = Participants[i];
+                int userId = (int?)person["userId"] ?? 0;
+                if (userId == 0 || (string)person["color"] is not string color) continue;
+                for (int j = 0; j < Chat.Count; j++)
+                    if (Chat[j].UserId == userId) Chat[j].SetColor(color);
+            }
+        }
+
+        internal sealed class ChatLine : System.ComponentModel.INotifyPropertyChanged
+        {
+            private string color;
+            internal int UserId { get; }
+            public string Name { get; }
+            public string Text { get; }
+            public System.Windows.Media.Brush NameBrush { get; private set; }
+            public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+            internal ChatLine(string name, string text, int userId = 0, string color = null)
+            {
+                Name = name;
+                Text = text;
+                UserId = userId;
+                SetColor(color);
+            }
+
+            internal void SetColor(string value)
+            {
+                if (color == value) return;
+                color = value;
+                NameBrush = SessionPanel.ColorBrush(value);
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(NameBrush)));
+            }
         }
     }
 }

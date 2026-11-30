@@ -57,6 +57,8 @@ namespace CodeTogether.VisualStudio
         private string revision;
         private bool pressing;
         private Point? brushPosition;
+        private string previewCursorTool;
+        private int hoveredCursor;
 
         internal IWpfTextView View { get; }
         internal ITextDocument Document { get; }
@@ -169,6 +171,8 @@ namespace CodeTogether.VisualStudio
             if (pressing || splineControls.Count > 0) Cancel();
             if (value != "Suggest") CloseSuggestion();
             tool = value;
+            previewCursorTool = null;
+            hoveredCursor = 0;
             brushPosition = null;
             UpdateToolButtons();
             View.VisualElement.Focus();
@@ -320,6 +324,9 @@ namespace CodeTogether.VisualStudio
 
         private void Move(object sender, MouseEventArgs args)
         {
+            if (previewCursorTool != null) SetPreviewCursor(null);
+            if (tool == null && EditorPreferences.ShowLiveCursors)
+                HoverCursor(FromToolbar(args) ? (Point?)null : args.GetPosition(View.VisualElement));
             if (IsEraserTool)
             {
                 brushPosition = FromToolbar(args) ? (Point?)null : args.GetPosition(View.VisualElement);
@@ -398,6 +405,7 @@ namespace CodeTogether.VisualStudio
                 BuildSpline(null);
                 surface.InvalidateVisual();
             }
+            HoverCursor(null);
             if (!brushPosition.HasValue) return;
             brushPosition = null;
             surface.InvalidateVisual();
@@ -405,7 +413,7 @@ namespace CodeTogether.VisualStudio
 
         private void KeyDown(object sender, KeyEventArgs args)
         {
-            if (suggestionInput?.IsKeyboardFocusWithin == true || editorChat?.IsKeyboardFocusWithin == true) return;
+            if (suggestionFrame?.IsKeyboardFocusWithin == true || editorChat?.IsKeyboardFocusWithin == true) return;
             if (TryPingKey(args)) { args.Handled = true; return; }
             if (tool == "Spline" && splineControls.Count > 0 && args.Key == Key.Enter)
             {
@@ -497,12 +505,11 @@ namespace CodeTogether.VisualStudio
                 PaintStroke(context, tool, stroke, color);
             }
             if (!IsRemote) PaintSuggestionMarkers(context, path, versionId);
-            if (brushPosition.HasValue)
-            {
-                double radius = EditorPreferences.EraserRadius;
-                context.DrawEllipse(null, BrushShadow, brushPosition.Value, radius, radius);
-                context.DrawEllipse(null, BrushOutline, brushPosition.Value, radius, radius);
-            }
+            Point? stagedCursor = PreviewCursorPosition();
+            Point? brush = brushPosition ?? (previewCursorTool == "Brush" ? stagedCursor : null);
+            if (brush.HasValue) PaintEraserRadius(context, brush.Value, EditorPreferences.EraserRadius);
+            if (stagedCursor.HasValue)
+                PaintPreviewToolCursor(context, previewCursorTool, collaboration.Color(SessionController.Instance.ClientId), stagedCursor.Value);
             if (!EditorPreferences.ShowLiveCursors) return;
             using (var cursors = collaboration.Cursors.GetEnumerator())
                 while (cursors.MoveNext())
@@ -513,15 +520,25 @@ namespace CodeTogether.VisualStudio
                     if (!rect.HasValue) continue;
                     Rect caret = rect.Value;
                     string color = collaboration.Color(cursor.Source);
-                    Brush brush = SessionPanel.ColorBrush(color);
+                    Brush participantBrush = SessionPanel.ColorBrush(color);
                     if (!EditorSprites.Draw(context, EditorSprite.LiveCursor, color, caret.TopLeft, 24))
-                        context.DrawRectangle(brush, null, new Rect(caret.TopLeft, new Size(2, caret.Height)));
+                        context.DrawRectangle(participantBrush, null, new Rect(caret.TopLeft, new Size(2, caret.Height)));
+                    if (cursor.Source != hoveredCursor) continue;
                     var text = new FormattedText(collaboration.Participant(cursor.Source), System.Globalization.CultureInfo.CurrentUICulture,
                         FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, SystemColors.WindowTextBrush, VisualTreeHelper.GetDpi(surface).PixelsPerDip);
-                    context.DrawRectangle(SystemColors.WindowBrush, new Pen(brush, 1), new Rect(caret.Right, caret.Top - text.Height, text.Width + 6, text.Height + 2));
+                    context.DrawRectangle(SystemColors.WindowBrush, new Pen(participantBrush, 1), new Rect(caret.Right, caret.Top - text.Height, text.Width + 6, text.Height + 2));
                     context.DrawText(text, new Point(caret.Right + 3, caret.Top - text.Height + 1));
                 }
         }
+
+        internal static void PaintEraserRadius(DrawingContext drawing, Point center, double radius)
+        {
+            drawing.DrawEllipse(null, BrushShadow, center, radius, radius);
+            drawing.DrawEllipse(null, BrushOutline, center, radius, radius);
+        }
+
+        internal static void PaintPreviewToolCursor(DrawingContext drawing, string mode, string color, Point position) =>
+            EditorSprites.Draw(drawing, mode == "Brush" ? EditorSprite.Eraser : EditorSprite.PingFlag, color, position, 32);
 
         private void PaintStroke(DrawingContext context, string kind, IReadOnlyList<OverlayPoint> points, string color)
         {

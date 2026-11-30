@@ -71,8 +71,6 @@ namespace CodeTogether.VisualStudio
         private JArray localSessions = new JArray();
         private JToken lastRoster, lastModeration, lastVisited, lastFavorites;
         private bool refreshing, settingControls, canSelectEndpoint;
-        private int renderedChat;
-        private string lastChat;
         private string nameAtFocus;
         private string renderedEndpoint;
         private string displayedRuntimeFolder;
@@ -553,15 +551,6 @@ namespace CodeTogether.VisualStudio
                 lastFavorites = session.Settings["favorites"] ?? new JArray();
                 RenderConnections(favorites, lastFavorites as JArray, true);
             }
-            string newest = session.Chat.Count == 0 ? null : session.Chat[session.Chat.Count - 1].Text;
-            if (renderedChat != session.Chat.Count || newest != lastChat)
-            {
-                renderedChat = session.Chat.Count;
-                lastChat = newest;
-                var lines = session.Chat.Select(line => line.Name + "  " + line.Text).ToArray();
-                chatLog.ItemsSource = footerLog.ItemsSource = aiChatLog.ItemsSource = lines;
-                if (lines.Length > 0) { chatLog.ScrollIntoView(lines[lines.Length - 1]); footerLog.ScrollIntoView(lines[lines.Length - 1]); }
-            }
             RenderFooter();
         }
 
@@ -752,10 +741,13 @@ namespace CodeTogether.VisualStudio
 
         private static string Role(string value) => value == "owner" ? "Owner / Host" : value == "admin" ? "Admin" : "Member";
 
-        private StackPanel ChatPanel(ListBox log)
+        private StackPanel ChatPanel(ListBox log, int limit = 250)
         {
             var panel = new StackPanel();
+            log.SetResourceReference(ItemsControl.ItemTemplateProperty, "CtChatMessage");
+            log.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "CtChatMessageRow");
             panel.Children.Add(log);
+            SessionController.ChatLine newest = null;
             var chatStatus = MutedNote("");
             chatStatus.Margin = new Thickness(0, 6, 0, 3);
             panel.Children.Add(chatStatus);
@@ -784,6 +776,14 @@ namespace CodeTogether.VisualStudio
             panel.Children.Add(send);
             void UpdateChat()
             {
+                int count = session.Chat.Count;
+                var last = count > 0 ? session.Chat[count - 1] : null;
+                if (last != newest)
+                {
+                    newest = last;
+                    log.ItemsSource = session.Chat.GetRange(Math.Max(0, count - limit), Math.Min(limit, count));
+                    if (last != null) log.ScrollIntoView(last);
+                }
                 string app = (string)session.State["app"];
                 bool active = (string)session.State["phase"] == "active";
                 string text = input.Text.TrimStart();
@@ -806,22 +806,7 @@ namespace CodeTogether.VisualStudio
         private FrameworkElement CreateEditorChat()
         {
             var log = new ListBox { Height = 140 };
-            var compose = ChatPanel(log);
-            int displayed = -1;
-            string newest = null;
-            void RefreshChat()
-            {
-                int count = session.Chat.Count;
-                string last = count > 0 ? session.Chat[count - 1].Text : null;
-                if (count == displayed && newest == last) return;
-                displayed = count;
-                newest = last;
-                var lines = session.Chat.Skip(Math.Max(0, count - 12)).Select(line => line.Name + "  " + line.Text).ToArray();
-                log.ItemsSource = lines;
-                if (lines.Length > 0) log.ScrollIntoView(lines[lines.Length - 1]);
-            }
-            compose.Loaded += (_, __) => { session.Changed += RefreshChat; RefreshChat(); };
-            compose.Unloaded += (_, __) => session.Changed -= RefreshChat;
+            var compose = ChatPanel(log, 12);
             var surface = new StackPanel();
             var presenters = new ChatRequestPanel(this, surface, compose, CreateAiComposer());
             void Update() => presenters.Show(session.Joined && EditorPreferences.ShowEditorChat, AiRequestAvailable && EditorPreferences.ShowEditorAi);
@@ -989,6 +974,7 @@ namespace CodeTogether.VisualStudio
             bool dark = baseColor.R + baseColor.G + baseColor.B < 384;
             bool contrast = SystemParameters.HighContrast;
             resources["CtSurface"] = contrast ? SystemColors.WindowBrush : ColorBrush(dark ? "#171B25" : "#F3F6FB");
+            resources["CtChatRow"] = contrast ? SystemColors.WindowBrush : ColorBrush(dark ? "#121720" : "#E7EDF6");
             resources["CtText"] = contrast ? SystemColors.WindowTextBrush : ColorBrush(dark ? "#EDF2FB" : "#212937");
             resources["CtCard"] = contrast ? SystemColors.ControlBrush : ColorBrush(dark ? "#212937" : "#FFFFFF");
             resources["CtPresence"] = contrast ? SystemColors.ControlBrush : ColorBrush(dark ? "#202936" : "#E8F0FB");

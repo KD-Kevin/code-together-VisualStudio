@@ -54,6 +54,7 @@ namespace CodeTogether.VisualStudio
         internal string Revision;
         internal string Before;
         internal string After;
+        internal string Title { get; set; }
         internal int Start;
         internal int Source;
         internal bool Sync;

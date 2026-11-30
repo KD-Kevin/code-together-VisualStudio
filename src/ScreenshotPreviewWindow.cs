@@ -42,6 +42,8 @@ namespace CodeTogether.VisualStudio
             });
             ActionButton("Stage Active Script", () => EditorCollaboration.Instance.StagePreviewEditor(force: true));
             ActionButton("Preview Incoming Ping", () => EditorCollaboration.Instance.StagePreviewPing());
+            ActionButton("Preview Ping Cursor", () => EditorCollaboration.Instance.StagePreviewCursor("Ping"));
+            ActionButton("Preview Eraser Cursor", () => EditorCollaboration.Instance.StagePreviewCursor("Brush"));
             ActionButton("Stop Preview", () => { SessionController.Instance.StopScreenshotPreview(); status.Text = "Screenshot Preview stopped."; });
             Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 

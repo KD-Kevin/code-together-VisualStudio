@@ -3,8 +3,9 @@ using System.ComponentModel.Composition;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.VisualStudio.ComponentModelHost;
+using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.Text.Formatting;
@@ -34,7 +35,7 @@ namespace CodeTogether.VisualStudio
     internal sealed partial class EditorOverlay
     {
         private Border suggestionFrame;
-        private TextBox suggestionInput;
+        private IWpfTextViewHost suggestionEditor;
         private int suggestionLineStart = -1;
         private double suggestionHeight;
         private bool suggestionLayoutPending;
@@ -44,9 +45,9 @@ namespace CodeTogether.VisualStudio
         private void OpenSuggestion(Point cursor)
         {
             if (!IsRemote || !collaboration.CanSuggest(version) || version.Revision != Revision) return;
-            if (suggestionInput != null)
+            if (suggestionEditor != null)
             {
-                suggestionInput.Focus();
+                suggestionEditor.TextView.VisualElement.Focus();
                 return;
             }
             var line = View.TextViewLines?.GetTextViewLineContainingYCoordinate(cursor.Y + View.ViewportTop);
@@ -57,14 +58,18 @@ namespace CodeTogether.VisualStudio
             int start = replace ? selection.Start.Position : offset, length = replace ? selection.Length : 0;
             suggestionLineStart = (replace ? View.TextViewLines.GetTextViewLineContainingBufferPosition(selection.Start) : line)?.Start.Position ?? line.Start.Position;
 
-            var input = new TextBox
-            {
-                AcceptsReturn = true, AcceptsTab = true, MinLines = 1, MaxLines = 10, IsUndoEnabled = true, UndoLimit = 128,
-                MaxLength = 131072, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                FontFamily = new FontFamily("Consolas"), FontSize = Math.Max(11, View.LineHeight * 0.74)
-            };
-            System.Windows.Automation.AutomationProperties.SetName(input, "Inline code suggestion");
-            suggestionInput = input;
+            var components = (IComponentModel)ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel));
+            var editor = ScriptCodeEditor.Create(components, version.Path, "", editable: true);
+            var input = editor.TextView;
+            suggestionEditor = editor;
+            var draft = input.TextBuffer;
+            var name = new TextBox { Text = collaboration.LocalSuggestionTitle,
+                MaxLength = EditorCollaboration.SuggestionTitleLimit, Margin = new Thickness(0, 2, 0, 4), ToolTip = "Brief description of the proposed change" };
+            System.Windows.Automation.AutomationProperties.SetName(name, "Suggestion name");
+            System.Windows.Automation.AutomationProperties.SetName(input.VisualElement, "Inline suggestion code");
+
+            void ResizeDraft() => editor.HostControl.Height = Math.Min(draft.CurrentSnapshot.LineCount, 10) * Math.Max(17, input.LineHeight) + 6;
+            ResizeDraft();
             var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
             status.SetResourceReference(TextBlock.ForegroundProperty, "CtText");
             var send = new Button { Content = "Send", Padding = new Thickness(7, 2, 7, 2), MinHeight = 24, IsEnabled = false, ToolTip = "Send suggestion (Ctrl+Enter)" };
@@ -75,8 +80,15 @@ namespace CodeTogether.VisualStudio
             var row = new DockPanel();
             DockPanel.SetDock(actions, Dock.Right);
             row.Children.Add(actions);
-            row.Children.Add(input);
+            row.Children.Add(editor.HostControl);
             var panel = new StackPanel();
+            var nameRow = new DockPanel();
+            var nameLabel = new TextBlock { Text = "Suggestion name", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            nameLabel.SetResourceReference(TextBlock.ForegroundProperty, "CtMuted");
+            DockPanel.SetDock(nameLabel, Dock.Left);
+            nameRow.Children.Add(nameLabel);
+            nameRow.Children.Add(name);
+            panel.Children.Add(nameRow);
             panel.Children.Add(row);
             panel.Children.Add(status);
             suggestionFrame = new Border { Child = panel, BorderThickness = new Thickness(2, 1, 1, 1), Padding = new Thickness(5, 2, 5, 2) };
@@ -89,11 +101,12 @@ namespace CodeTogether.VisualStudio
             {
                 if (!send.IsEnabled) return;
                 send.IsEnabled = false;
-                input.IsReadOnly = true;
+                input.Options.SetOptionValue(DefaultTextViewOptions.ViewProhibitUserInputId, true);
+                name.IsReadOnly = true;
                 try
                 {
-                    await collaboration.Propose(version, start, length, input.Text, false);
-                    if (suggestionInput == input) CloseSuggestion(restoreFocus: true);
+                    await collaboration.Propose(version, start, length, draft.CurrentSnapshot.GetText(), false, name.Text);
+                    if (suggestionEditor == editor) CloseSuggestion(restoreFocus: true);
                 }
                 catch (ScriptAccessException error)
                 {
@@ -101,25 +114,34 @@ namespace CodeTogether.VisualStudio
                 }
                 catch (Exception error)
                 {
-                    if (suggestionInput != input) return;
+                    if (suggestionEditor != editor) return;
                     status.Text = error.Message;
                     status.Visibility = Visibility.Visible;
-                    input.IsReadOnly = false;
-                    send.IsEnabled = input.Text.Length > 0;
-                    MeasureSuggestion();
+                }
+                finally
+                {
+                    if (suggestionEditor == editor)
+                    {
+                        input.Options.SetOptionValue(DefaultTextViewOptions.ViewProhibitUserInputId, false);
+                        name.IsReadOnly = false;
+                        send.IsEnabled = draft.CurrentSnapshot.Length > 0;
+                        MeasureSuggestion();
+                    }
                 }
             }
 
             send.Click += async (_, __) => await Submit();
             cancel.Click += (_, __) => CloseSuggestion(restoreFocus: true);
-            input.TextChanged += (_, __) =>
+            draft.Changed += (_, __) =>
             {
-                send.IsEnabled = !input.IsReadOnly && input.Text.Length > 0;
+                send.IsEnabled = !name.IsReadOnly && draft.CurrentSnapshot.Length > 0;
+                ResizeDraft();
                 MeasureSuggestion();
             };
-            input.PreviewKeyDown += async (_, args) =>
+            suggestionFrame.PreviewKeyDown += async (_, args) =>
             {
-                if (args.Key == Key.Escape || (args.Key == Key.Back || args.Key == Key.Delete) && input.Text.Length == 0)
+                if (args.Key == Key.Escape || input.VisualElement.IsKeyboardFocusWithin &&
+                    (args.Key == Key.Back || args.Key == Key.Delete) && draft.CurrentSnapshot.Length == 0 && !name.IsReadOnly)
                 {
                     args.Handled = true;
                     CloseSuggestion(restoreFocus: true);
@@ -129,18 +151,11 @@ namespace CodeTogether.VisualStudio
                     args.Handled = true;
                     await Submit();
                 }
-                else if ((args.Key == Key.Z && (Keyboard.Modifiers == ModifierKeys.Control || Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))) ||
-                    args.Key == Key.Y && Keyboard.Modifiers == ModifierKeys.Control)
-                {
-                    args.Handled = true;
-                    if (args.Key == Key.Y || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) { if (input.CanRedo) input.Redo(); }
-                    else if (input.CanUndo) input.Undo();
-                }
             };
             layer.AddAdornment(AdornmentPositioningBehavior.OwnerControlled, null, suggestionFrame, suggestionFrame, null);
             MeasureSuggestion();
             PlaceSuggestion();
-            input.Focus();
+            input.VisualElement.Focus();
         }
 
         private void MeasureSuggestion()
@@ -177,7 +192,8 @@ namespace CodeTogether.VisualStudio
             if (suggestionFrame == null) return;
             layer.RemoveAdornment(suggestionFrame);
             suggestionFrame = null;
-            suggestionInput = null;
+            suggestionEditor.Close();
+            suggestionEditor = null;
             suggestionLineStart = -1;
             suggestionHeight = 0;
             if (View.IsClosed) return;

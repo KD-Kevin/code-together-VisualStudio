@@ -34,6 +34,9 @@
     <Reference Include="$(VsEditor)Microsoft.VisualStudio.CoreUtility.dll;$(VsEditor)Microsoft.VisualStudio.Text.Data.dll;$(VsEditor)Microsoft.VisualStudio.Text.Logic.dll;$(VsEditor)Microsoft.VisualStudio.Text.UI.dll;$(VsEditor)Microsoft.VisualStudio.Text.UI.Wpf.dll;$(VsEditor)Microsoft.VisualStudio.Editor.dll">
       <Private>false</Private>
     </Reference>
+    <Reference Include="$(VsIde)CommonExtensions\Microsoft\VBCSharp\LanguageServices\Microsoft.CodeAnalysis.dll;$(VsIde)CommonExtensions\Microsoft\VBCSharp\LanguageServices\Microsoft.CodeAnalysis.CSharp.dll">
+      <Private>false</Private>
+    </Reference>
     <Compile Include="**\*.cs" Exclude="bin\**;obj\**" />
     <None Include="source.extension.vsixmanifest" />
     <EmbeddedResource Include="SessionPanel.xaml"><LogicalName>CodeTogether.SessionPanel.xaml</LogicalName></EmbeddedResource>

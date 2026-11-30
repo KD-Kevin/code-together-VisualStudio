@@ -39,6 +39,7 @@ namespace CodeTogether.VisualStudio
 
         internal void ClearPreviewEditor()
         {
+            if (session.IsPreview) active?.SetPreviewCursor(null);
             stagedPath = stagedRevision = null;
             previewLocks.Clear();
             projectRights.Remove(SessionController.PreviewScope);
@@ -80,7 +81,7 @@ namespace CodeTogether.VisualStudio
             {
                 int start = anchor.Start.Position;
                 marks.Add(new EditorMark(2, path, revision, "Highlight", Guid.NewGuid().ToString("N"), new[] { start, anchor.End.Position }, scope: Scope));
-                pending.Add(new PendingEdit { Path = path, Revision = revision, Source = 2, Start = start, Before = anchor.GetText(),
+                pending.Add(new PendingEdit { Path = path, Revision = revision, Source = 2, Start = start, Before = anchor.GetText(), Title = "Validate before parsing",
                     After = "    // Validate the request before continuing." });
             }
             int point = anchor.Start.Position;
@@ -89,6 +90,13 @@ namespace CodeTogether.VisualStudio
             marks.Add(new EditorMark(2, path, revision, "Draw", Guid.NewGuid().ToString("N"), new[] { point }, stroke, Scope));
             Updated?.Invoke();
             Redraw?.Invoke();
+        }
+
+        internal void StagePreviewCursor(string mode)
+        {
+            if (!session.IsPreview || !session.Joined || active?.Path == null)
+                throw new InvalidOperationException("Open a script and apply a joined preview first.");
+            active.SetPreviewCursor(mode);
         }
 
         internal void StagePreviewPing()

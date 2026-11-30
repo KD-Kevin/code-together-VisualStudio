@@ -124,13 +124,13 @@ The roster shows each developer's activity and connected adapters. **Follow Deve
 
 ## Chat
 
-![Chat settings while disconnected and with preview messages](docs/images/design/chat.png)
+![Chat settings, itemized messages, and a session color change](docs/images/design/chat.png)
 
-![Expanded and minimized editor chat](docs/images/design/editor-chat.png)
+![Editor chat placement from the earlier capture](docs/images/design/editor-chat.png)
 
 | Control | Behavior |
 | --- | --- |
-| Transcript | Shows session messages. With ping history on, it can include ping navigation. |
+| Transcript | Each message has its own row with the sender's name above the body. Names use the sender's current session color, including on earlier messages when that person changes color. With ping history on, chat can include ping navigation. |
 | Composer / Send | The multiline input sits under the transcript. **Send** sits below the input, aligned right. A join hint and disabled composer appear when chat is unavailable. |
 | Show Chat in Editor | Shows an editor overlay anchored at bottom-left, above any context buttons. The overlay can be minimized and expanded. |
 | Show Chat at Bottom of Tabs | Shows chat in the panel footer. When AI Request also appears, both share the area. Chat comes first except on the AI tab, where AI Request comes first. |
@@ -242,7 +242,7 @@ Local script permissions remain editable before joining. See [Script permissions
 
 ### Mouse, drawing, highlights and erasing
 
-![Draw menu, Eraser menu and brush cursor](docs/images/design/editor-draw-erase.png)
+![Draw and Eraser menus with clean eraser and ping cursor samples](docs/images/design/editor-draw-erase.png)
 
 | Tool | Gesture and result |
 | --- | --- |
@@ -258,7 +258,7 @@ Local script permissions remain editable before joining. See [Script permissions
 | Undo / redo | With a drawing, highlight or eraser tool active, **Ctrl+Z** undoes and **Ctrl+Y** or **Ctrl+Shift+Z** redoes an annotation edit. These keys act on the text history while writing a suggestion. |
 | Cancel | **Esc** exits the active tool. Right-click cancels a placement in progress. |
 
-Shapes are cosmetic overlays and can extend into blank editor space. Highlights follow text spans. Tool sprites use your favorite color when offline and session color when joined.
+Shapes are cosmetic overlays and can extend into blank editor space. Highlights follow text spans. Tool sprites use your favorite color when offline and session color when joined. Teammate cursors display only their colored sprites until you hover over one with Mouse selected. The name appears during hover.
 
 ### Pings and following a developer
 
@@ -277,15 +277,15 @@ Shapes are cosmetic overlays and can extend into blank editor space. Highlights 
 
 The bottom-right tabs show teammates' script names. The border uses the teammate's session color. The dot uses the script context owner's color. Click a tab to open that context. The buttons at bottom-left swap between eligible developers currently in the same script and project. A remote context also provides a return button. It returns to your copy when available, or to the previously open local script.
 
-You can open an eligible remote script without a local copy. With writing permission, edits travel to the owner, who can save from their context. Only the context owner can save. In a teammate's context the toolbar identifies the owner with a label, dot and glow. The Lock / Unlock control belongs to the local script owner. The tool row stays aligned to the editor's right edge.
+You can open an eligible remote script without a local copy. With writing permission, edits travel to the owner, who can save from their context. Only the context owner can save. Remote code uses the receiving editor's language colors. Standalone C# views use syntax classification without requiring a local project. In a teammate's context the toolbar identifies the owner with a label, dot and glow. The Lock / Unlock control belongs to the local script owner. The tool row stays aligned to the editor's right edge.
 
 ### Suggestions and incoming edits
 
-![Inline suggestion composer](docs/images/design/editor-compose.png)
+![Inline suggestion placement from the earlier capture](docs/images/design/editor-compose.png)
 
-![Suggestion review dialog](docs/images/design/editor-suggestion.png)
+![Suggestion review actions from the earlier capture](docs/images/design/editor-suggestion.png)
 
-**Suggest** is a session writing tool in a teammate's script context. When permitted, click a position or choose a range to open a temporary draft. It starts with one row. **Enter** adds a row. Press **Backspace** or **Delete** on an empty draft, or **Esc**, to close it. Use **Send** or **Ctrl+Enter** to submit. The owner opens **Review suggestion**, compares **Current Range** and **Proposed Range**, and selects **Accept** or **Reject**. Accept applies a valid suggestion in the owner's editor, where the owner can save it.
+**Suggest** is a session writing tool in a teammate's script context. When permitted, click a position or choose a range to open a temporary draft. The **Suggestion name** field defaults to **{Name}'s Suggestion**. Replace it with a short description to identify the proposal in Incoming Changes and in its review dialog. The code input uses Visual Studio's language formatting and starts with one row. **Enter** adds a row. Press **Backspace** or **Delete** on an empty draft, or **Esc**, to close it. Use **Send** or **Ctrl+Enter** to submit. The owner opens **Review suggestion**, compares the syntax-colored **Current Range** and **Proposed Range**, and selects **Accept** or **Reject**. Accept applies a valid suggestion in the owner's editor, where the owner can save it.
 
 ## State and ownership
 
@@ -302,5 +302,7 @@ You can open an eligible remote script without a local copy. With writing permis
 ## Capture coverage
 
 The editor figures show two developers' drawings and highlights, multiple colored cursors, the tool menus, eraser radius, ping marker and navigation, active follow, a remote script context, editor chat and the suggestion draft and review. The recent-ping list briefly clipped at the right edge after expanding and aligned correctly on a later render.
+
+The chat transcript and cursor graphics were refreshed from the updated extension. The editor workflow figures still show the earlier installed build, including its old cursor labels, remote code and suggestion fields. In Screenshot Preview, **Preview Ping Cursor** and **Preview Eraser Cursor** stage the tool sprite independently of the capture pointer.
 
 The remaining captures include live Unity and Unreal follow handoff, a live shared AI workspace viewed by a member, the manual workspace attachment dialog and provider-specific variants. Live multiplayer delivery and playback were outside this preview pass.

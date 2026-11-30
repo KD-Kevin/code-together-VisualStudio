@@ -11,7 +11,6 @@ using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
-using Microsoft.VisualStudio.Utilities;
 
 namespace CodeTogether.VisualStudio
 {
@@ -112,16 +111,10 @@ namespace CodeTogether.VisualStudio
             if (sending || HasDraft) throw new InvalidOperationException("Send or discard your draft before switching script contexts.");
             CloseEditor();
             var components = (IComponentModel)ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel));
-            var buffers = components.GetService<ITextBufferFactoryService>();
-            var factory = components.GetService<ITextEditorFactoryService>();
-            var extensions = components.GetService<IFileExtensionRegistryService>();
-            IContentType contentType = extensions.GetContentTypeForExtension(Path.GetExtension(next.Path)) ?? buffers.TextContentType;
             baseline = next.Text;
-            buffer = buffers.CreateTextBuffer(baseline, contentType);
+            host = ScriptCodeEditor.Create(components, next.Path, baseline, true, next);
+            buffer = host.TextView.TextBuffer;
             baselineVersion = buffer.CurrentSnapshot.Version.VersionNumber;
-            buffer.Properties.AddProperty(typeof(RemoteDocument), next);
-            var roles = factory.CreateTextViewRoleSet(PredefinedTextViewRoles.Document, PredefinedTextViewRoles.Interactive, PredefinedTextViewRoles.Zoomable, PredefinedTextViewRoles.Editable);
-            host = factory.CreateTextViewHost(factory.CreateTextView(buffer, roles), false);
             editor.Content = host.HostControl;
             buffer.Changed += BufferChanged;
             version = next;

@@ -108,8 +108,9 @@ namespace CodeTogether.VisualStudio
             Chat.Clear();
             if (Joined && scenario.Chat)
             {
-                Chat.Add(new ChatLine("Morgan", "I marked the validation code. Can you take a look?"));
-                Chat.Add(new ChatLine("Alex", "I’ll check it before we merge."));
+                Chat.Add(new ChatLine("Morgan", "I marked the validation code. Can you take a look?", 2, ScreenshotScenario.Colors[1]));
+                Chat.Add(new ChatLine("Alex", "I’ll check it before we merge.", 1, ScreenshotScenario.Colors[0]));
+                Chat.Add(new ChatLine("Sam", "I can check the empty input case.", 3, ScreenshotScenario.Colors[2]));
             }
 
             bool agentReady = scenario.Agent == PreviewAgent.Ready;

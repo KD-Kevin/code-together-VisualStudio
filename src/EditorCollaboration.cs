@@ -469,7 +469,21 @@ namespace CodeTogether.VisualStudio
         private string LockPath(string path) => Path.Combine(SharedFiles.LocalData, "BlueTeamGames", "CodeTogether", "VisualStudio", "locks",
             DocumentRevision.Hash(Path.GetFullPath(Root).TrimEnd('\\').ToLowerInvariant() + "\n" + path) + ".lock");
 
-        internal async Task Propose(RemoteDocument version, int start, int length, string replacement, bool sync)
+        internal const int SuggestionTitleLimit = 80;
+
+        internal static string DefaultSuggestionTitle(string name) => name + "'s Suggestion";
+
+        private static string SuggestionTitle(string title)
+        {
+            string value = title?.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            return string.IsNullOrEmpty(value) ? null : value.Substring(0, Math.Min(value.Length, SuggestionTitleLimit));
+        }
+
+        internal string LocalSuggestionTitle => DefaultSuggestionTitle((string)session.Settings["name"] ?? Participant(session.ClientId));
+
+        internal string SuggestionTitle(PendingEdit edit) => edit.Title ?? DefaultSuggestionTitle(Participant(edit.Source));
+
+        internal async Task Propose(RemoteDocument version, int start, int length, string replacement, bool sync, string title = null)
         {
             if (sync ? !CanEdit(version) || !Allowed("sync", version.Scope) || version.Scope != Scope : !CanSuggest(version))
                 throw new ScriptAccessException(sync
@@ -484,6 +498,7 @@ namespace CodeTogether.VisualStudio
             data["start"] = start;
             data["before"] = version.Text.Substring(start, length);
             data["after"] = replacement;
+            if (!sync) data["title"] = SuggestionTitle(title) ?? LocalSuggestionTitle;
             await SendPayload(sync ? "sync" : "suggestion", data, version.Source, version.Scope);
         }
 
@@ -776,7 +791,7 @@ namespace CodeTogether.VisualStudio
                     if (offset?.Type != JTokenType.Integer || (long)offset < 0 || (long)offset > 131072) return;
                     string before = (string)data["before"], after = (string)data["after"];
                     if (before == null || after == null || before.Length > 131072 || after.Length > 131072 || pending.Count >= 100) return;
-                    pending.Add(new PendingEdit { Path = path, Revision = revision, Before = before, After = after, Start = (int)offset, Source = source, Sync = type == "sync" });
+                    pending.Add(new PendingEdit { Path = path, Revision = revision, Before = before, After = after, Start = (int)offset, Source = source, Sync = type == "sync", Title = type == "suggestion" && data["title"]?.Type == JTokenType.String ? SuggestionTitle((string)data["title"]) : null });
                     Redraw?.Invoke();
                     Updated?.Invoke();
                     break;

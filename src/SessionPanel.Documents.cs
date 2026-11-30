@@ -9,6 +9,7 @@ using System.Windows.Media;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.Text.Operations;
 using Newtonsoft.Json.Linq;
 
@@ -342,7 +343,7 @@ namespace CodeTogether.VisualStudio
             for (int i = 0; i < documents.Pending.Count; i++)
             {
                 var offer = documents.Pending[i];
-                offers.Children.Add(Row(offer.Path, documents.Participant(offer.Source) + (offer.Sync ? "  ·  Sync" : "  ·  Suggestion"),
+                offers.Children.Add(Row(offer.Sync ? offer.Path : documents.SuggestionTitle(offer), documents.Participant(offer.Source) + (offer.Sync ? "  ·  Sync" : "  ·  " + offer.Path),
                     Button("Review", () => Review(offer))));
             }
         }
@@ -499,14 +500,16 @@ namespace CodeTogether.VisualStudio
             var content = new StackPanel { Margin = new Thickness(12) };
             content.Children.Add(Label(edit.Path + "  ·  " + edit.Revision.Substring(0, 8) + "  ·  Character " + edit.Start));
             content.Children.Add(Label("− Current Range"));
-            content.Children.Add(DiffText(edit.Before));
+            var current = ScriptCodeEditor.Create(ComponentModel, edit.Path, edit.Before, editable: false);
+            content.Children.Add(RangeEditor(current));
             content.Children.Add(Label("+ Proposed Range"));
-            content.Children.Add(DiffText(edit.After));
+            var proposed = ScriptCodeEditor.Create(ComponentModel, edit.Path, edit.After, editable: false);
+            content.Children.Add(RangeEditor(proposed));
             var feedback = Label("");
             content.Children.Add(feedback);
             var dialog = new Microsoft.VisualStudio.PlatformUI.DialogWindow
             {
-                Title = edit.Sync ? "Review File Sync" : "Review Code Suggestion", Width = 680, Height = 530,
+                Title = edit.Sync ? "Review File Sync" : documents.SuggestionTitle(edit), Width = 680, Height = 530,
                 MinWidth = 400, MinHeight = 280, Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
             };
             dialog.Resources.MergedDictionaries.Add(Resources);
@@ -519,15 +522,16 @@ namespace CodeTogether.VisualStudio
                 if (result == null) dialog.Close();
                 else feedback.Text = result;
             }), Button("Reject", () => { documents.Reject(edit); dialog.Close(); return Task.CompletedTask; })));
-            dialog.ShowModal();
+            try { dialog.ShowModal(); }
+            finally { current.Close(); proposed.Close(); }
             return Task.CompletedTask;
         }
 
-        private static TextBox DiffText(string text) => new TextBox
+        private static FrameworkElement RangeEditor(IWpfTextViewHost host)
         {
-            Text = text, IsReadOnly = true, FontFamily = new FontFamily("Consolas"), TextWrapping = TextWrapping.Wrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 75, MaxHeight = 175
-        };
+            host.HostControl.Height = Math.Max(75, Math.Min(175, host.TextView.TextSnapshot.LineCount * host.TextView.LineHeight + 8));
+            return host.HostControl;
+        }
 
         private sealed class VersionChoice
         {
