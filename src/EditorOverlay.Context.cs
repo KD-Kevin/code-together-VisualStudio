@@ -145,25 +145,10 @@ namespace CodeTogether.VisualStudio
             bool show = View.VisualElement.IsVisible && (chatShown || aiShown);
             if (show && editorChat == null && collaboration.CreateEditorChat is Func<FrameworkElement> create)
             {
-                var content = create();
-                var scroll = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-                var title = editorComposerTitle = new TextBlock { Text = heading, VerticalAlignment = VerticalAlignment.Center };
-                title.SetResourceReference(TextBlock.ForegroundProperty, "CtText");
-                var toggle = editorComposerToggle = new Button { Content = "Minimize", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(6, 1, 6, 1) };
-                var header = new DockPanel();
-                DockPanel.SetDock(toggle, Dock.Right);
-                header.Children.Add(toggle);
-                header.Children.Add(title);
-                var body = new DockPanel();
-                DockPanel.SetDock(header, Dock.Top);
-                body.Children.Add(header);
-                body.Children.Add(scroll);
-                editorChat = new Border { Child = body, Padding = new Thickness(6), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1) };
-                editorChat.Resources.MergedDictionaries.Add(SessionPanel.PanelStyles.Value);
+                editorChat = BuildEditorChatFrame(create(), heading, out var scroll, out var title, out var toggle);
                 SessionPanel.ApplyPalette(editorChat.Resources);
-                editorChat.SetResourceReference(Border.BackgroundProperty, "CtCard");
-                editorChat.SetResourceReference(Border.BorderBrushProperty, "CtEdge");
+                editorComposerTitle = title;
+                editorComposerToggle = toggle;
                 toggle.Click += (_, __) =>
                 {
                     editorChatMinimized = !editorChatMinimized;
@@ -183,6 +168,28 @@ namespace CodeTogether.VisualStudio
             surface.InvalidateVisual();
             UpdatePingNotices();
             PlaceContextBar();
+        }
+
+        internal static Border BuildEditorChatFrame(FrameworkElement content, string heading, out ScrollViewer scroll, out TextBlock title, out Button toggle)
+        {
+            scroll = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+            title = new TextBlock { Text = heading, VerticalAlignment = VerticalAlignment.Center };
+            title.SetResourceReference(TextBlock.ForegroundProperty, "CtText");
+            toggle = new Button { Content = "Minimize", HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(6, 1, 6, 1) };
+            var header = new DockPanel();
+            DockPanel.SetDock(toggle, Dock.Right);
+            header.Children.Add(toggle);
+            header.Children.Add(title);
+            var body = new DockPanel();
+            DockPanel.SetDock(header, Dock.Top);
+            body.Children.Add(header);
+            body.Children.Add(scroll);
+            var frame = new Border { Child = body, Padding = new Thickness(6), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1) };
+            frame.Resources.MergedDictionaries.Add(SessionPanel.PanelStyles.Value);
+            frame.SetResourceReference(Border.BackgroundProperty, "CtCard");
+            frame.SetResourceReference(Border.BorderBrushProperty, "CtEdge");
+            return frame;
         }
 
         private Button ContextButton(string title, string color, Func<Task> action)

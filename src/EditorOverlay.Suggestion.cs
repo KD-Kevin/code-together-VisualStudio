@@ -63,39 +63,13 @@ namespace CodeTogether.VisualStudio
             var input = editor.TextView;
             suggestionEditor = editor;
             var draft = input.TextBuffer;
-            var name = new TextBox { Text = collaboration.LocalSuggestionTitle,
-                MaxLength = EditorCollaboration.SuggestionTitleLimit, Margin = new Thickness(0, 2, 0, 4), ToolTip = "Brief description of the proposed change" };
-            System.Windows.Automation.AutomationProperties.SetName(name, "Suggestion name");
             System.Windows.Automation.AutomationProperties.SetName(input.VisualElement, "Inline suggestion code");
 
             void ResizeDraft() => editor.HostControl.Height = Math.Min(draft.CurrentSnapshot.LineCount, 10) * Math.Max(17, input.LineHeight) + 6;
             ResizeDraft();
-            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-            status.SetResourceReference(TextBlock.ForegroundProperty, "CtText");
-            var send = new Button { Content = "Send", Padding = new Thickness(7, 2, 7, 2), MinHeight = 24, IsEnabled = false, ToolTip = "Send suggestion (Ctrl+Enter)" };
-            var cancel = new Button { Content = "Close", Padding = new Thickness(7, 2, 7, 2), MinHeight = 24, Margin = new Thickness(4, 0, 0, 0), ToolTip = "Discard suggestion (Esc)" };
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 2, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-            actions.Children.Add(send);
-            actions.Children.Add(cancel);
-            var row = new DockPanel();
-            DockPanel.SetDock(actions, Dock.Right);
-            row.Children.Add(actions);
-            row.Children.Add(editor.HostControl);
-            var panel = new StackPanel();
-            var nameRow = new DockPanel();
-            var nameLabel = new TextBlock { Text = "Suggestion name", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            nameLabel.SetResourceReference(TextBlock.ForegroundProperty, "CtMuted");
-            DockPanel.SetDock(nameLabel, Dock.Left);
-            nameRow.Children.Add(nameLabel);
-            nameRow.Children.Add(name);
-            panel.Children.Add(nameRow);
-            panel.Children.Add(row);
-            panel.Children.Add(status);
-            suggestionFrame = new Border { Child = panel, BorderThickness = new Thickness(2, 1, 1, 1), Padding = new Thickness(5, 2, 5, 2) };
-            suggestionFrame.Resources.MergedDictionaries.Add(SessionPanel.PanelStyles.Value);
+            suggestionFrame = BuildSuggestionFrame(editor.HostControl, collaboration.LocalSuggestionTitle, out var name, out var status, out var send, out var cancel);
+
             SessionPanel.ApplyPalette(suggestionFrame.Resources);
-            suggestionFrame.SetResourceReference(Border.BackgroundProperty, "CtPresence");
-            suggestionFrame.SetResourceReference(Border.BorderBrushProperty, "CtFocus");
 
             async System.Threading.Tasks.Task Submit()
             {
@@ -156,6 +130,39 @@ namespace CodeTogether.VisualStudio
             MeasureSuggestion();
             PlaceSuggestion();
             input.VisualElement.Focus();
+        }
+
+        internal static Border BuildSuggestionFrame(FrameworkElement code, string defaultTitle, out TextBox name, out TextBlock status, out Button send, out Button cancel)
+        {
+            name = new TextBox { Text = defaultTitle,
+                MaxLength = EditorCollaboration.SuggestionTitleLimit, Margin = new Thickness(0, 2, 0, 4), ToolTip = "Brief description of the proposed change" };
+            System.Windows.Automation.AutomationProperties.SetName(name, "Suggestion name");
+            status = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            status.SetResourceReference(TextBlock.ForegroundProperty, "CtText");
+            send = new Button { Content = "Send", Padding = new Thickness(7, 2, 7, 2), MinHeight = 24, IsEnabled = false, ToolTip = "Send suggestion (Ctrl+Enter)" };
+            cancel = new Button { Content = "Close", Padding = new Thickness(7, 2, 7, 2), MinHeight = 24, Margin = new Thickness(4, 0, 0, 0), ToolTip = "Discard suggestion (Esc)" };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 2, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            actions.Children.Add(send);
+            actions.Children.Add(cancel);
+            var row = new DockPanel();
+            DockPanel.SetDock(actions, Dock.Right);
+            row.Children.Add(actions);
+            row.Children.Add(code);
+            var panel = new StackPanel();
+            var nameRow = new DockPanel();
+            var nameLabel = new TextBlock { Text = "Suggestion name", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            nameLabel.SetResourceReference(TextBlock.ForegroundProperty, "CtMuted");
+            DockPanel.SetDock(nameLabel, Dock.Left);
+            nameRow.Children.Add(nameLabel);
+            nameRow.Children.Add(name);
+            panel.Children.Add(nameRow);
+            panel.Children.Add(row);
+            panel.Children.Add(status);
+            var frame = new Border { Child = panel, BorderThickness = new Thickness(2, 1, 1, 1), Padding = new Thickness(5, 2, 5, 2) };
+            frame.Resources.MergedDictionaries.Add(SessionPanel.PanelStyles.Value);
+            frame.SetResourceReference(Border.BackgroundProperty, "CtPresence");
+            frame.SetResourceReference(Border.BorderBrushProperty, "CtFocus");
+            return frame;
         }
 
         private void MeasureSuggestion()

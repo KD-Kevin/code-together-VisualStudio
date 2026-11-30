@@ -58,7 +58,6 @@ namespace CodeTogether.VisualStudio
         private bool pressing;
         private Point? brushPosition;
         private string previewCursorTool;
-        private int hoveredCursor;
 
         internal IWpfTextView View { get; }
         internal ITextDocument Document { get; }
@@ -172,7 +171,6 @@ namespace CodeTogether.VisualStudio
             if (value != "Suggest") CloseSuggestion();
             tool = value;
             previewCursorTool = null;
-            hoveredCursor = 0;
             brushPosition = null;
             UpdateToolButtons();
             View.VisualElement.Focus();
@@ -325,8 +323,6 @@ namespace CodeTogether.VisualStudio
         private void Move(object sender, MouseEventArgs args)
         {
             if (previewCursorTool != null) SetPreviewCursor(null);
-            if (tool == null && EditorPreferences.ShowLiveCursors)
-                HoverCursor(FromToolbar(args) ? (Point?)null : args.GetPosition(View.VisualElement));
             if (IsEraserTool)
             {
                 brushPosition = FromToolbar(args) ? (Point?)null : args.GetPosition(View.VisualElement);
@@ -405,7 +401,6 @@ namespace CodeTogether.VisualStudio
                 BuildSpline(null);
                 surface.InvalidateVisual();
             }
-            HoverCursor(null);
             if (!brushPosition.HasValue) return;
             brushPosition = null;
             surface.InvalidateVisual();
@@ -523,11 +518,6 @@ namespace CodeTogether.VisualStudio
                     Brush participantBrush = SessionPanel.ColorBrush(color);
                     if (!EditorSprites.Draw(context, EditorSprite.LiveCursor, color, caret.TopLeft, 24))
                         context.DrawRectangle(participantBrush, null, new Rect(caret.TopLeft, new Size(2, caret.Height)));
-                    if (cursor.Source != hoveredCursor) continue;
-                    var text = new FormattedText(collaboration.Participant(cursor.Source), System.Globalization.CultureInfo.CurrentUICulture,
-                        FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, SystemColors.WindowTextBrush, VisualTreeHelper.GetDpi(surface).PixelsPerDip);
-                    context.DrawRectangle(SystemColors.WindowBrush, new Pen(participantBrush, 1), new Rect(caret.Right, caret.Top - text.Height, text.Width + 6, text.Height + 2));
-                    context.DrawText(text, new Point(caret.Right + 3, caret.Top - text.Height + 1));
                 }
         }
 

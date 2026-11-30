@@ -1,6 +1,6 @@
 # Code Together for Visual Studio
 
-This guide follows the Unity design guide's numbered screenshot callouts and card-by-card organization. Panel captures render Visual Studio's WPF controls with preview data. Editor captures come from the installed extension using fictional participants and a sample script.
+This guide follows the Unity design guide's numbered screenshot callouts and card-by-card organization. Figures use fictional participants and sample scripts. They include in-editor captures and standalone component previews.
 
 ## Contents
 
@@ -126,7 +126,7 @@ The roster shows each developer's activity and connected adapters. **Follow Deve
 
 ![Chat settings, itemized messages, and a session color change](docs/images/design/chat.png)
 
-![Editor chat placement from the earlier capture](docs/images/design/editor-chat.png)
+![Editor chat with itemized messages and session-colored sender names](docs/images/design/editor-chat.png)
 
 | Control | Behavior |
 | --- | --- |
@@ -258,7 +258,7 @@ Local script permissions remain editable before joining. See [Script permissions
 | Undo / redo | With a drawing, highlight or eraser tool active, **Ctrl+Z** undoes and **Ctrl+Y** or **Ctrl+Shift+Z** redoes an annotation edit. These keys act on the text history while writing a suggestion. |
 | Cancel | **Esc** exits the active tool. Right-click cancels a placement in progress. |
 
-Shapes are cosmetic overlays and can extend into blank editor space. Highlights follow text spans. Tool sprites use your favorite color when offline and session color when joined. Teammate cursors display only their colored sprites until you hover over one with Mouse selected. The name appears during hover.
+Shapes are cosmetic overlays and can extend into blank editor space. Highlights follow text spans. Tool sprites use your favorite color when offline and session color when joined. Teammate cursors display as unlabeled sprites in their session colors.
 
 ### Pings and following a developer
 
@@ -281,9 +281,9 @@ You can open an eligible remote script without a local copy. With writing permis
 
 ### Suggestions and incoming edits
 
-![Inline suggestion placement from the earlier capture](docs/images/design/editor-compose.png)
+![Inline suggestion with an editable title and syntax-colored draft](docs/images/design/editor-compose.png)
 
-![Suggestion review actions from the earlier capture](docs/images/design/editor-suggestion.png)
+![Titled suggestion review with syntax-colored current and proposed ranges](docs/images/design/editor-suggestion.png)
 
 **Suggest** is a session writing tool in a teammate's script context. When permitted, click a position or choose a range to open a temporary draft. The **Suggestion name** field defaults to **{Name}'s Suggestion**. Replace it with a short description to identify the proposal in Incoming Changes and in its review dialog. The code input uses Visual Studio's language formatting and starts with one row. **Enter** adds a row. Press **Backspace** or **Delete** on an empty draft, or **Esc**, to close it. Use **Send** or **Ctrl+Enter** to submit. The owner opens **Review suggestion**, compares the syntax-colored **Current Range** and **Proposed Range**, and selects **Accept** or **Reject**. Accept applies a valid suggestion in the owner's editor, where the owner can save it.
 
@@ -301,8 +301,8 @@ You can open an eligible remote script without a local copy. With writing permis
 
 ## Capture coverage
 
-The editor figures show two developers' drawings and highlights, multiple colored cursors, the tool menus, eraser radius, ping marker and navigation, active follow, a remote script context, editor chat and the suggestion draft and review. The recent-ping list briefly clipped at the right edge after expanding and aligned correctly on a later render.
+The editor figures show drawings, highlights, multiple colored cursors, the tool menus, eraser radius, ping marker and navigation, active follow, a remote script context, editor chat and the suggestion draft and review. The recent-ping list briefly clipped at the right edge after expanding and aligned correctly on a later render.
 
-The chat transcript and cursor graphics were refreshed from the updated extension. The editor workflow figures still show the earlier installed build, including its old cursor labels, remote code and suggestion fields. In Screenshot Preview, **Preview Ping Cursor** and **Preview Eraser Cursor** stage the tool sprite independently of the capture pointer.
+The editor chat, cursor and inline suggestion figures render the extension's controls and sprites with sample data. The C# syntax and review previews show the classifier's output against a representative dark palette. Live Visual Studio theme colors depend on the receiving editor. In Screenshot Preview, **Preview Ping Cursor** and **Preview Eraser Cursor** stage the tool sprite independently of the capture pointer.
 
 The remaining captures include live Unity and Unreal follow handoff, a live shared AI workspace viewed by a member, the manual workspace attachment dialog and provider-specific variants. Live multiplayer delivery and playback were outside this preview pass.

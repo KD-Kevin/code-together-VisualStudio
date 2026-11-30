@@ -22,28 +22,6 @@ namespace CodeTogether.VisualStudio
         private Point? PreviewCursorPosition() => previewCursorTool == null || !SessionController.Instance.IsPreview ? (Point?)null :
             new Point(Math.Max(20, View.ViewportWidth * .46), Math.Max(30, View.ViewportHeight * .43));
 
-        private void HoverCursor(Point? pointer)
-        {
-            int source = 0;
-            double distance = 24 * 24;
-            if (pointer.HasValue && Path is string path && Revision is string revision)
-            {
-                using (var cursors = collaboration.Cursors.GetEnumerator())
-                    while (cursors.MoveNext())
-                    {
-                        var cursor = cursors.Current;
-                        if (cursor.Scope != ContextScope || cursor.Path != path || cursor.Revision != revision || Bounds(cursor.Position) is not Rect bounds) continue;
-                        double delta = (pointer.Value - bounds.TopLeft).LengthSquared;
-                        if (delta >= distance) continue;
-                        distance = delta;
-                        source = cursor.Source;
-                    }
-            }
-            if (source == hoveredCursor) return;
-            hoveredCursor = source;
-            surface.InvalidateVisual();
-        }
-
         private void QueryToolCursor(object sender, QueryCursorEventArgs args)
         {
             if (FromToolbar(args)) return;
