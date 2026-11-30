@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "file": "sprite-sheet.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "columns": 4,
+  "rows": 4,
+  "frameCount": 16,
+  "loop": true,
+  "frameDurationsMs": [
+    140,
+    130,
+    110,
+    100,
+    110,
+    90,
+    90,
+    100,
+    100,
+    90,
+    90,
+    110,
+    110,
+    120,
+    130,
+    140
+  ]
+}

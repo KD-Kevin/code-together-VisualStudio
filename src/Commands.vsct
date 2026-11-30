@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable">
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+  <Commands package="Package">
+    <Groups>
+      <Group guid="Commands" id="WindowGroup" priority="0x0900"><Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_VIEW" /></Group>
+    </Groups>
+    <Buttons>
+      <Button guid="Commands" id="OpenWindow" priority="0x0100" type="Button">
+        <Parent guid="Commands" id="WindowGroup" />
+        <Strings><ButtonText>Code Together</ButtonText></Strings>
+      </Button>
+      <Button guid="Commands" id="OpenScreenshotPreview" priority="0x0101" type="Button">
+        <Parent guid="Commands" id="WindowGroup" />
+        <Strings><ButtonText>Code Together Screenshot Preview</ButtonText></Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+  <Symbols>
+    <GuidSymbol name="Package" value="{403B3499-7B6D-4AF9-AB67-53446B0F7433}" />
+    <GuidSymbol name="Commands" value="{1221F512-9775-42E0-BFB8-80EEC20FEC19}">
+      <IDSymbol name="WindowGroup" value="0x1020" />
+      <IDSymbol name="OpenWindow" value="0x0100" />
+      <IDSymbol name="OpenScreenshotPreview" value="0x0101" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>

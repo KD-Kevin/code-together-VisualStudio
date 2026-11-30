@@ -1,0 +1,203 @@
+using System;
+using System.ComponentModel.Composition;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
+using Microsoft.VisualStudio.Text.Formatting;
+using Microsoft.VisualStudio.Utilities;
+
+namespace CodeTogether.VisualStudio
+{
+    [Export(typeof(ILineTransformSourceProvider))]
+    [ContentType("text")]
+    [TextViewRole(PredefinedTextViewRoles.Document)]
+    [Name("Code Together inline suggestion space")]
+    internal sealed class SuggestionLineTransformProvider : ILineTransformSourceProvider
+    {
+        public ILineTransformSource Create(IWpfTextView view) => new SuggestionLineTransform(view);
+
+        private sealed class SuggestionLineTransform : ILineTransformSource
+        {
+            private readonly IWpfTextView view;
+            internal SuggestionLineTransform(IWpfTextView view) { this.view = view; }
+
+            public LineTransform GetLineTransform(ITextViewLine line, double yPosition, ViewRelativePosition placement) =>
+                view.Properties.TryGetProperty(typeof(EditorOverlay), out EditorOverlay editor) ?
+                    new LineTransform(0, editor.SuggestionSpace(line.Start.Position), 1) : new LineTransform(0, 0, 1);
+        }
+    }
+
+    internal sealed partial class EditorOverlay
+    {
+        private Border suggestionFrame;
+        private TextBox suggestionInput;
+        private int suggestionLineStart = -1;
+        private double suggestionHeight;
+        private bool suggestionLayoutPending;
+
+        internal double SuggestionSpace(int start) => start == suggestionLineStart ? suggestionHeight : 0;
+
+        private void OpenSuggestion(Point cursor)
+        {
+            if (!IsRemote || !collaboration.CanSuggest(version) || version.Revision != Revision) return;
+            if (suggestionInput != null)
+            {
+                suggestionInput.Focus();
+                return;
+            }
+            var line = View.TextViewLines?.GetTextViewLineContainingYCoordinate(cursor.Y + View.ViewportTop);
+            if (line == null) return;
+            var selection = View.Selection.StreamSelectionSpan.SnapshotSpan;
+            int offset = line.GetBufferPositionFromXCoordinate(cursor.X + View.ViewportLeft, true)?.Position ?? line.End.Position;
+            bool replace = selection.Length > 0 && offset >= selection.Start.Position && offset <= selection.End.Position;
+            int start = replace ? selection.Start.Position : offset, length = replace ? selection.Length : 0;
+            suggestionLineStart = (replace ? View.TextViewLines.GetTextViewLineContainingBufferPosition(selection.Start) : line)?.Start.Position ?? line.Start.Position;
+
+            var input = new TextBox
+            {
+                AcceptsReturn = true, AcceptsTab = true, MinLines = 1, MaxLines = 10, IsUndoEnabled = true, UndoLimit = 128,
+                MaxLength = 131072, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FontFamily = new FontFamily("Consolas"), FontSize = Math.Max(11, View.LineHeight * 0.74)
+            };
+            System.Windows.Automation.AutomationProperties.SetName(input, "Inline code suggestion");
+            suggestionInput = input;
+            var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            status.SetResourceReference(TextBlock.ForegroundProperty, "CtText");
+            var send = new Button { Content = "Send", Padding = new Thickness(7, 2, 7, 2), MinHeight = 24, IsEnabled = false, ToolTip = "Send suggestion (Ctrl+Enter)" };
+            var cancel = new Button { Content = "Close", Padding = new Thickness(7, 2, 7, 2), MinHeight = 24, Margin = new Thickness(4, 0, 0, 0), ToolTip = "Discard suggestion (Esc)" };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 2, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            actions.Children.Add(send);
+            actions.Children.Add(cancel);
+            var row = new DockPanel();
+            DockPanel.SetDock(actions, Dock.Right);
+            row.Children.Add(actions);
+            row.Children.Add(input);
+            var panel = new StackPanel();
+            panel.Children.Add(row);
+            panel.Children.Add(status);
+            suggestionFrame = new Border { Child = panel, BorderThickness = new Thickness(2, 1, 1, 1), Padding = new Thickness(5, 2, 5, 2) };
+            suggestionFrame.Resources.MergedDictionaries.Add(SessionPanel.PanelStyles.Value);
+            SessionPanel.ApplyPalette(suggestionFrame.Resources);
+            suggestionFrame.SetResourceReference(Border.BackgroundProperty, "CtPresence");
+            suggestionFrame.SetResourceReference(Border.BorderBrushProperty, "CtFocus");
+
+            async System.Threading.Tasks.Task Submit()
+            {
+                if (!send.IsEnabled) return;
+                send.IsEnabled = false;
+                input.IsReadOnly = true;
+                try
+                {
+                    await collaboration.Propose(version, start, length, input.Text, false);
+                    if (suggestionInput == input) CloseSuggestion(restoreFocus: true);
+                }
+                catch (ScriptAccessException error)
+                {
+                    MessageBox.Show(error.Help, "Script Collaboration", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception error)
+                {
+                    if (suggestionInput != input) return;
+                    status.Text = error.Message;
+                    status.Visibility = Visibility.Visible;
+                    input.IsReadOnly = false;
+                    send.IsEnabled = input.Text.Length > 0;
+                    MeasureSuggestion();
+                }
+            }
+
+            send.Click += async (_, __) => await Submit();
+            cancel.Click += (_, __) => CloseSuggestion(restoreFocus: true);
+            input.TextChanged += (_, __) =>
+            {
+                send.IsEnabled = !input.IsReadOnly && input.Text.Length > 0;
+                MeasureSuggestion();
+            };
+            input.PreviewKeyDown += async (_, args) =>
+            {
+                if (args.Key == Key.Escape || (args.Key == Key.Back || args.Key == Key.Delete) && input.Text.Length == 0)
+                {
+                    args.Handled = true;
+                    CloseSuggestion(restoreFocus: true);
+                }
+                else if (args.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    args.Handled = true;
+                    await Submit();
+                }
+                else if ((args.Key == Key.Z && (Keyboard.Modifiers == ModifierKeys.Control || Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))) ||
+                    args.Key == Key.Y && Keyboard.Modifiers == ModifierKeys.Control)
+                {
+                    args.Handled = true;
+                    if (args.Key == Key.Y || (Keyboard.Modifiers & ModifierKeys.Shift) != 0) { if (input.CanRedo) input.Redo(); }
+                    else if (input.CanUndo) input.Undo();
+                }
+            };
+            layer.AddAdornment(AdornmentPositioningBehavior.OwnerControlled, null, suggestionFrame, suggestionFrame, null);
+            MeasureSuggestion();
+            PlaceSuggestion();
+            input.Focus();
+        }
+
+        private void MeasureSuggestion()
+        {
+            if (suggestionFrame == null) return;
+            double width = Math.Max(1, View.ViewportWidth - 14);
+            if (Math.Abs(suggestionFrame.Width - width) > 0.5 || double.IsNaN(suggestionFrame.Width)) suggestionFrame.Width = width;
+            suggestionFrame.Measure(new Size(width, double.PositiveInfinity));
+            double height = Math.Ceiling(suggestionFrame.DesiredSize.Height) + 4;
+            if (Math.Abs(suggestionHeight - height) < 1) return;
+            suggestionHeight = height;
+            QueueSuggestionLayout();
+        }
+
+        private void PlaceSuggestion()
+        {
+            if (suggestionFrame == null || View.TextViewLines == null) return;
+            if (!collaboration.CanSuggest(version) || version.Revision != Revision) { CloseSuggestion(); return; }
+            var line = View.TextViewLines.GetTextViewLineContainingBufferPosition(new SnapshotPoint(View.TextSnapshot, suggestionLineStart));
+            if (line == null) { suggestionFrame.Visibility = Visibility.Hidden; return; }
+            if (line.Start.Position != suggestionLineStart)
+            {
+                suggestionLineStart = line.Start.Position;
+                QueueSuggestionLayout();
+            }
+            suggestionFrame.Visibility = Visibility.Visible;
+            Canvas.SetLeft(suggestionFrame, View.ViewportLeft + 7);
+            Canvas.SetTop(suggestionFrame, line.TextBottom + 2);
+            MeasureSuggestion();
+        }
+
+        private void CloseSuggestion(bool restoreFocus = false)
+        {
+            if (suggestionFrame == null) return;
+            layer.RemoveAdornment(suggestionFrame);
+            suggestionFrame = null;
+            suggestionInput = null;
+            suggestionLineStart = -1;
+            suggestionHeight = 0;
+            if (View.IsClosed) return;
+            QueueSuggestionLayout();
+            if (restoreFocus) View.VisualElement.Focus();
+        }
+
+        private void QueueSuggestionLayout()
+        {
+            if (suggestionLayoutPending) return;
+            suggestionLayoutPending = true;
+            View.VisualElement.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                suggestionLayoutPending = false;
+                if (View.IsClosed) return;
+                var lines = View.TextViewLines;
+                if (lines == null || lines.Count == 0) return;
+                var top = lines.FirstVisibleLine;
+                View.DisplayTextLineContainingBufferPosition(top.Start, top.Top - View.ViewportTop, ViewRelativePosition.Top);
+            }), DispatcherPriority.Background);
+        }
+    }
+}

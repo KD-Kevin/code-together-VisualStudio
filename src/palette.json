@@ -1,0 +1,142 @@
+[
+  {
+    "name": "Navy",
+    "hex": "#1F3369"
+  },
+  {
+    "name": "Royal Blue",
+    "hex": "#4169E1"
+  },
+  {
+    "name": "Teal",
+    "hex": "#008080"
+  },
+  {
+    "name": "Sky Blue",
+    "hex": "#6AB4FF"
+  },
+  {
+    "name": "Cyan",
+    "hex": "#00DCF4"
+  },
+  {
+    "name": "Maroon",
+    "hex": "#691831"
+  },
+  {
+    "name": "Crimson Red",
+    "hex": "#AA1840"
+  },
+  {
+    "name": "Red",
+    "hex": "#EE3134"
+  },
+  {
+    "name": "Pink",
+    "hex": "#FF6BB4"
+  },
+  {
+    "name": "Rose",
+    "hex": "#EF7F97"
+  },
+  {
+    "name": "Forest Green",
+    "hex": "#228B22"
+  },
+  {
+    "name": "Emerald",
+    "hex": "#19B16C"
+  },
+  {
+    "name": "Turquoise",
+    "hex": "#30C9B1"
+  },
+  {
+    "name": "Mint",
+    "hex": "#8FF0C0"
+  },
+  {
+    "name": "Neon Green",
+    "hex": "#39FF14"
+  },
+  {
+    "name": "Gold",
+    "hex": "#C59610"
+  },
+  {
+    "name": "Amber",
+    "hex": "#EEA323"
+  },
+  {
+    "name": "Lime",
+    "hex": "#B1D92B"
+  },
+  {
+    "name": "Yellow",
+    "hex": "#FFE635"
+  },
+  {
+    "name": "Lemon",
+    "hex": "#FFFC9D"
+  },
+  {
+    "name": "Royal Purple",
+    "hex": "#7851A9"
+  },
+  {
+    "name": "Violet",
+    "hex": "#8548EF"
+  },
+  {
+    "name": "Magenta",
+    "hex": "#DA30B1"
+  },
+  {
+    "name": "Light Purple",
+    "hex": "#AD80F5"
+  },
+  {
+    "name": "Lavender",
+    "hex": "#D8BDFC"
+  },
+  {
+    "name": "Brown",
+    "hex": "#734129"
+  },
+  {
+    "name": "Tan",
+    "hex": "#C49063"
+  },
+  {
+    "name": "Coral",
+    "hex": "#FF7E6C"
+  },
+  {
+    "name": "Orange",
+    "hex": "#FF841A"
+  },
+  {
+    "name": "Peach",
+    "hex": "#FFB383"
+  },
+  {
+    "name": "Black",
+    "hex": "#000000"
+  },
+  {
+    "name": "Dark Gray",
+    "hex": "#404040"
+  },
+  {
+    "name": "Gray",
+    "hex": "#808080"
+  },
+  {
+    "name": "Light Gray",
+    "hex": "#C0C0C0"
+  },
+  {
+    "name": "White",
+    "hex": "#FFFFFF"
+  }
+]
